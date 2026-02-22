@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZAF BAT — Factures & Devis</title>
+<style>
+  /* ── Reset & Variables ───────────────────────────────── */
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --ivory:#F7F5F0;--charcoal:#141414;--gold:#D3A357;
+    --sand:#D9CB53;--green:#0F572E;
+    --radius:8px;--shadow:0 2px 12px rgba(0,0,0,.08);
+  }
+  body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:#eae7e0;color:var(--charcoal);line-height:1.5}
+  button{cursor:pointer;font-family:inherit}
+  input,textarea,select{font-family:inherit;font-size:.95rem}
+
+  /* ── App Shell ───────────────────────────────────────── */
+  .app-bar{background:var(--charcoal);color:#fff;padding:14px 32px;display:flex;align-items:center;gap:18px;position:sticky;top:0;z-index:100}
+  .app-bar svg{width:38px;height:38px;flex-shrink:0}
+  .app-bar h1{font-size:1.25rem;font-weight:600;letter-spacing:.5px}
+  .app-bar .tagline{font-size:.75rem;color:var(--gold);letter-spacing:1.5px;text-transform:uppercase}
+
+  .tab-bar{display:flex;gap:0;background:var(--charcoal);padding:0 32px}
+  .tab-btn{background:none;border:none;color:#999;padding:12px 28px;font-size:.95rem;font-weight:600;border-bottom:3px solid transparent;transition:.2s}
+  .tab-btn:hover{color:#ccc}
+  .tab-btn.active{color:var(--gold);border-bottom-color:var(--gold)}
+
+  .container{max-width:1400px;margin:0 auto;padding:28px 24px;display:grid;grid-template-columns:420px 1fr;gap:28px}
+  @media(max-width:960px){.container{grid-template-columns:1fr}}
+
+  /* ── Form Panel ──────────────────────────────────────── */
+  .form-panel{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:28px;max-height:calc(100vh - 130px);overflow-y:auto;position:sticky;top:110px}
+  .form-panel h2{font-size:1.05rem;color:var(--green);margin-bottom:14px;border-bottom:2px solid var(--gold);padding-bottom:6px;display:flex;align-items:center;gap:8px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:.8rem;font-weight:600;color:#555;margin-bottom:3px;text-transform:uppercase;letter-spacing:.4px}
+  .field input,.field textarea,.field select{width:100%;padding:9px 12px;border:1.5px solid #ddd;border-radius:6px;transition:.2s;background:#fafaf8}
+  .field input:focus,.field textarea:focus,.field select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(211,163,87,.15)}
+  .field textarea{resize:vertical;min-height:60px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+
+  /* ── Line Items ──────────────────────────────────────── */
+  .line-items{margin-top:8px}
+  .line-item{display:grid;grid-template-columns:1fr 60px 110px 40px;gap:6px;align-items:end;margin-bottom:6px}
+  .line-item input{padding:8px 10px;border:1.5px solid #ddd;border-radius:6px;font-size:.9rem;background:#fafaf8}
+  .line-item input:focus{outline:none;border-color:var(--gold)}
+  .remove-line{background:#e74c3c;color:#fff;border:none;border-radius:6px;width:36px;height:38px;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:.15s}
+  .remove-line:hover{background:#c0392b}
+  .add-line{background:var(--green);color:#fff;border:none;padding:9px 18px;border-radius:6px;font-size:.85rem;font-weight:600;margin-top:6px;transition:.15s}
+  .add-line:hover{background:#0a4020}
+
+  .line-header{display:grid;grid-template-columns:1fr 60px 110px 40px;gap:6px;margin-bottom:4px}
+  .line-header span{font-size:.7rem;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.3px}
+
+  /* ── Action Buttons ──────────────────────────────────── */
+  .actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+  .btn-primary{background:var(--gold);color:#fff;border:none;padding:12px 28px;border-radius:6px;font-weight:700;font-size:.95rem;transition:.15s}
+  .btn-primary:hover{background:#c4923e}
+  .btn-secondary{background:var(--charcoal);color:#fff;border:none;padding:12px 28px;border-radius:6px;font-weight:700;font-size:.95rem;transition:.15s}
+  .btn-secondary:hover{background:#333}
+  .btn-outline{background:#fff;color:var(--charcoal);border:2px solid #ddd;padding:11px 24px;border-radius:6px;font-weight:600;font-size:.9rem;transition:.15s}
+  .btn-outline:hover{border-color:var(--gold);color:var(--gold)}
+
+  /* ── Preview Panel ───────────────────────────────────── */
+  .preview-panel{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:0;overflow:hidden}
+  .preview-toolbar{background:var(--ivory);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e5e0d8}
+  .preview-toolbar span{font-size:.85rem;font-weight:600;color:#888}
+  .zoom-controls{display:flex;gap:6px}
+  .zoom-btn{background:#fff;border:1px solid #ddd;border-radius:4px;padding:4px 10px;font-size:.8rem;cursor:pointer}
+  .zoom-btn:hover{border-color:var(--gold)}
+
+  .preview-scroll{padding:24px;overflow-y:auto;max-height:calc(100vh - 180px);background:#d8d4cc;display:flex;justify-content:center}
+
+  /* ── The Document ─────────────────────────────────────── */
+  .document{width:210mm;min-height:297mm;background:#fff;box-shadow:0 4px 30px rgba(0,0,0,.15);padding:0;position:relative;transform-origin:top center}
+
+  .doc-header{background:var(--charcoal);color:#fff;padding:32px 40px 28px;display:flex;justify-content:space-between;align-items:flex-start}
+  .doc-logo{display:flex;align-items:center;gap:14px}
+  .doc-logo svg{width:48px;height:48px}
+  .doc-logo-text h2{font-size:1.4rem;font-weight:700;letter-spacing:1px;color:#fff}
+  .doc-logo-text p{font-size:.65rem;color:var(--gold);letter-spacing:2px;text-transform:uppercase;margin-top:2px}
+  .doc-type{text-align:right}
+  .doc-type h3{font-size:1.6rem;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:2px}
+  .doc-type .doc-num{font-size:.85rem;color:#aaa;margin-top:4px}
+
+  .doc-meta{display:grid;grid-template-columns:1fr 1fr;gap:30px;padding:28px 40px;border-bottom:2px solid var(--ivory)}
+  .meta-block h4{font-size:.7rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--gold);font-weight:700;margin-bottom:8px}
+  .meta-block p{font-size:.85rem;color:#444;line-height:1.6}
+  .meta-block p strong{color:var(--charcoal)}
+
+  /* Quote intro */
+  .doc-intro{padding:20px 40px 10px;font-size:.88rem;color:#444;line-height:1.7}
+  .doc-intro .greeting{font-weight:600;color:var(--charcoal);margin-bottom:6px}
+
+  /* Project summary */
+  .project-summary{margin:12px 40px;background:var(--ivory);border-radius:8px;padding:20px 24px;border-left:4px solid var(--gold)}
+  .project-summary h4{font-size:.75rem;text-transform:uppercase;letter-spacing:1.2px;color:var(--gold);font-weight:700;margin-bottom:8px}
+  .project-summary p{font-size:.85rem;color:#555;line-height:1.6}
+
+  /* Table */
+  .doc-table{margin:20px 40px;border-collapse:collapse;width:calc(100% - 80px)}
+  .doc-table thead th{background:var(--charcoal);color:#fff;padding:11px 14px;font-size:.72rem;text-transform:uppercase;letter-spacing:1px;text-align:left;font-weight:600}
+  .doc-table thead th:last-child,.doc-table thead th:nth-child(2),.doc-table thead th:nth-child(3){text-align:right}
+  .doc-table tbody td{padding:12px 14px;font-size:.85rem;border-bottom:1px solid #eee;color:#444}
+  .doc-table tbody td:last-child,.doc-table tbody td:nth-child(2),.doc-table tbody td:nth-child(3){text-align:right;font-variant-numeric:tabular-nums}
+  .doc-table tbody tr:nth-child(even){background:#fafaf8}
+
+  .doc-totals{margin:0 40px;display:flex;justify-content:flex-end}
+  .totals-box{width:260px}
+  .totals-row{display:flex;justify-content:space-between;padding:8px 0;font-size:.88rem;border-bottom:1px solid #eee;color:#555}
+  .totals-row.grand{background:var(--charcoal);color:#fff;padding:13px 16px;border-radius:6px;font-weight:700;font-size:1rem;margin-top:6px;border-bottom:none}
+
+  /* Payment terms */
+  .doc-payment{margin:24px 40px;padding:20px 24px;background:var(--ivory);border-radius:8px}
+  .doc-payment h4{font-size:.72rem;text-transform:uppercase;letter-spacing:1.2px;color:var(--gold);font-weight:700;margin-bottom:10px}
+  .doc-payment p{font-size:.82rem;color:#555;line-height:1.65}
+  .doc-payment .bank-details{margin-top:10px;padding-top:10px;border-top:1px dashed #ccc}
+  .doc-payment .bank-details p{font-size:.8rem}
+
+  /* Thank you */
+  .doc-thanks{text-align:center;padding:24px 40px 8px;font-size:.9rem;color:var(--green);font-weight:600}
+
+  /* Footer */
+  .doc-footer{position:absolute;bottom:0;left:0;right:0;background:var(--charcoal);padding:16px 40px;display:flex;justify-content:space-between;align-items:center;gap:20px}
+  .doc-footer p{font-size:.68rem;color:#999}
+  .doc-footer .gold-line{width:50px;height:2px;background:var(--gold)}
+
+  /* ── Print ────────────────────────────────────────────── */
+  @media print{
+    body{background:#fff !important}
+    .app-bar,.tab-bar,.form-panel,.preview-toolbar,.no-print{display:none !important}
+    .container{display:block !important;padding:0 !important;max-width:none !important}
+    .preview-panel{box-shadow:none !important;border-radius:0 !important}
+    .preview-scroll{padding:0 !important;background:#fff !important;max-height:none !important;overflow:visible !important}
+    .document{box-shadow:none !important;width:100% !important;transform:none !important}
+    .doc-footer{position:relative !important}
+  }
+  @page{size:A4;margin:0}
+
+  /* ── Saved Templates Toast ───────────────────────────── */
+  .toast{position:fixed;bottom:24px;right:24px;background:var(--green);color:#fff;padding:14px 24px;border-radius:8px;font-weight:600;font-size:.9rem;transform:translateY(100px);opacity:0;transition:.3s;z-index:999}
+  .toast.show{transform:translateY(0);opacity:1}
+
+  /* ── Quote payment terms list ────────────────────────── */
+  .payment-list{list-style:none;padding:0;margin:6px 0 0}
+  .payment-list li{font-size:.82rem;color:#555;padding:3px 0;padding-left:16px;position:relative}
+  .payment-list li::before{content:"•";color:var(--gold);font-weight:bold;position:absolute;left:0}
+
+  /* Scrollbar */
+  .form-panel::-webkit-scrollbar,.preview-scroll::-webkit-scrollbar{width:6px}
+  .form-panel::-webkit-scrollbar-thumb,.preview-scroll::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ APP BAR ═══════════════ -->
+<div class="app-bar">
+  <svg viewBox="0 0 60 50" fill="none">
+    <path d="M30 4L4 28h10v16h32V28h10L30 4z" stroke="#D3A357" stroke-width="2.5" fill="none"/>
+    <path d="M22 44V32h16v12" stroke="#D3A357" stroke-width="2"/>
+    <line x1="30" y1="4" x2="30" y2="16" stroke="#D3A357" stroke-width="1.5"/>
+  </svg>
+  <div>
+    <h1>ZAF BAT</h1>
+    <div class="tagline">Elegance · Expertise · Excellence</div>
+  </div>
+</div>
+
+<!-- ═══════════════ TABS ═══════════════ -->
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('invoice')">Facture / Invoice</button>
+  <button class="tab-btn" onclick="switchTab('quote')">Devis / Quote</button>
+</div>
+
+<!-- ═══════════════ MAIN LAYOUT ═══════════════ -->
+<div class="container">
+
+  <!-- ──── FORM ──── -->
+  <div class="form-panel" id="formPanel">
+
+    <!-- Company Info -->
+    <h2>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M3 9h18"/></svg>
+      Informations Entreprise
+    </h2>
+    <div class="field"><label>Nom de l'entreprise</label><input id="companyName" value="ZAF BAT Villa Construction"></div>
+    <div class="row">
+      <div class="field"><label>Téléphone</label><input id="companyPhone" value="+212 6 600 000 00"></div>
+      <div class="field"><label>Email</label><input id="companyEmail" value="contact@zafbat.ma"></div>
+    </div>
+    <div class="field"><label>Adresse</label><input id="companyAddress" value="21, Rue Al Massira Al Khadra, Casablanca, Maroc"></div>
+    <div class="field"><label>Site Web</label><input id="companyWeb" value="www.zafbat.ma"></div>
+    <div class="row">
+      <div class="field"><label>ICE</label><input id="companyICE" value=""></div>
+      <div class="field"><label>IF</label><input id="companyIF" value=""></div>
+    </div>
+
+    <!-- Document Info -->
+    <h2 style="margin-top:20px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <span id="docInfoTitle">Détails Facture</span>
+    </h2>
+    <div class="row">
+      <div class="field"><label id="lblDocNum">N° Facture</label><input id="docNumber" value="ZAFC348"></div>
+      <div class="field"><label id="lblDocDate">Date d'émission</label><input id="docDate" type="date"></div>
+    </div>
+
+    <!-- Quote-only fields -->
+    <div id="quoteFields" style="display:none">
+      <div class="field"><label>Objet / Titre du projet</label><input id="projectTitle" value="Villa Construction – Bouskoura Hills" placeholder="Ex: Villa Construction – Bouskoura Hills"></div>
+      <div class="field"><label>Description du projet</label><textarea id="projectDesc" rows="3" placeholder="Description du projet...">Construction d'une villa moderne de 450 m² sur un terrain de 1200 m² à Bouskoura Hills. Le projet comprend 4 chambres, 3 salles de bain, un salon double hauteur, une piscine et un aménagement paysager complet.</textarea></div>
+    </div>
+
+    <!-- Client Info -->
+    <h2 style="margin-top:20px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      Informations Client
+    </h2>
+    <div class="row">
+      <div class="field"><label>Nom complet</label><input id="clientName" value="" placeholder="M. Ahmed Benani"></div>
+      <div class="field"><label>Entreprise</label><input id="clientCompany" value="" placeholder="Benani Holdings S.A.R.L"></div>
+    </div>
+    <div class="field"><label>Adresse</label><input id="clientAddress" value="" placeholder="45, Avenue Hassan II, Casablanca"></div>
+    <div class="row">
+      <div class="field"><label>Téléphone</label><input id="clientPhone" value="" placeholder="+212 6 XX XX XX XX"></div>
+      <div class="field"><label>Email</label><input id="clientEmail" value="" placeholder="client@email.com"></div>
+    </div>
+
+    <!-- Line Items -->
+    <h2 style="margin-top:20px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      Lignes de détail
+    </h2>
+    <div class="line-header">
+      <span>Description</span><span>Qté</span><span>Prix Unitaire</span><span></span>
+    </div>
+    <div id="lineItems" class="line-items"></div>
+    <button class="add-line" onclick="addLine()">+ Ajouter une ligne</button>
+
+    <!-- VAT -->
+    <h2 style="margin-top:20px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+      TVA & Paiement
+    </h2>
+    <div class="row">
+      <div class="field"><label>Taux TVA (%)</label><input id="vatRate" type="number" value="20" min="0" max="100"></div>
+      <div class="field"><label id="lblDueDays">Échéance (jours)</label><input id="dueDays" type="number" value="30" min="0"></div>
+    </div>
+
+    <!-- Bank Info (Invoice only) -->
+    <div id="bankFields">
+      <div class="field"><label>Banque</label><input id="bankName" value="Attijariwafa Bank" placeholder="Nom de la banque"></div>
+      <div class="row">
+        <div class="field"><label>N° Compte / RIB</label><input id="bankAccount" value="" placeholder="007 780 XXXXXXXXXX XX"></div>
+        <div class="field"><label>SWIFT / BIC</label><input id="bankSwift" value="" placeholder="BCMAMAMC"></div>
+      </div>
+    </div>
+
+    <!-- Quote Payment Terms -->
+    <div id="quotePaymentFields" style="display:none">
+      <div class="row3">
+        <div class="field"><label>Acompte (%)</label><input id="payTerm1" type="number" value="45" min="0" max="100"></div>
+        <div class="field"><label>Structure (%)</label><input id="payTerm2" type="number" value="30" min="0" max="100"></div>
+        <div class="field"><label>Achèvement (%)</label><input id="payTerm3" type="number" value="25" min="0" max="100"></div>
+      </div>
+    </div>
+
+    <!-- Notes -->
+    <div class="field" style="margin-top:12px"><label>Notes additionnelles</label><textarea id="notes" rows="2" placeholder="Notes ou conditions supplémentaires..."></textarea></div>
+
+    <!-- Buttons -->
+    <div class="actions">
+      <button class="btn-primary" onclick="printDoc()">🖨 Imprimer / PDF</button>
+      <button class="btn-secondary" onclick="saveTemplate()">💾 Sauvegarder</button>
+      <button class="btn-outline" onclick="loadTemplate()">📂 Charger</button>
+      <button class="btn-outline" onclick="resetForm()">🔄 Réinitialiser</button>
+    </div>
+  </div>
+
+  <!-- ──── PREVIEW ──── -->
+  <div class="preview-panel">
+    <div class="preview-toolbar no-print">
+      <span>Aperçu du document</span>
+      <div class="zoom-controls">
+        <button class="zoom-btn" onclick="setZoom(.6)">60%</button>
+        <button class="zoom-btn" onclick="setZoom(.75)">75%</button>
+        <button class="zoom-btn" onclick="setZoom(.85)">85%</button>
+        <button class="zoom-btn" onclick="setZoom(1)">100%</button>
+      </div>
+    </div>
+    <div class="preview-scroll">
+      <div class="document" id="document"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+let currentTab = 'invoice';
+let lines = [
+  {desc:'Fondations en béton armé', qty:1, price:85000},
+  {desc:'Ferraillage et structure acier', qty:1, price:120000},
+  {desc:'Installation électrique', qty:1, price:45000},
+  {desc:'Plomberie et sanitaire', qty:1, price:38000},
+  {desc:'Finitions intérieures', qty:1, price:95000},
+];
+
+// Set today's date
+document.getElementById('docDate').valueAsDate = new Date();
+
+// ═══════════════════════════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════════════════════════
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    b.classList.toggle('active', (i===0 && tab==='invoice') || (i===1 && tab==='quote'));
+  });
+
+  const isQuote = tab === 'quote';
+  document.getElementById('quoteFields').style.display = isQuote ? 'block' : 'none';
+  document.getElementById('bankFields').style.display = isQuote ? 'none' : 'block';
+  document.getElementById('quotePaymentFields').style.display = isQuote ? 'block' : 'none';
+  document.getElementById('lblDueDays').parentElement.style.display = isQuote ? 'none' : '';
+
+  document.getElementById('docInfoTitle').textContent = isQuote ? 'Détails Devis' : 'Détails Facture';
+  document.getElementById('lblDocNum').textContent = isQuote ? 'N° Devis' : 'N° Facture';
+  document.getElementById('lblDocDate').textContent = isQuote ? 'Date du devis' : "Date d'émission";
+
+  if (isQuote && document.getElementById('docNumber').value.startsWith('ZAFC')) {
+    document.getElementById('docNumber').value = 'ZAFD' + document.getElementById('docNumber').value.slice(4);
+  } else if (!isQuote && document.getElementById('docNumber').value.startsWith('ZAFD')) {
+    document.getElementById('docNumber').value = 'ZAFC' + document.getElementById('docNumber').value.slice(4);
+  }
+
+  render();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  LINE ITEMS
+// ═══════════════════════════════════════════════════════════
+function renderLines() {
+  const c = document.getElementById('lineItems');
+  c.innerHTML = '';
+  lines.forEach((l, i) => {
+    const row = document.createElement('div');
+    row.className = 'line-item';
+    row.innerHTML = `
+      <input value="${esc(l.desc)}" placeholder="Description" oninput="lines[${i}].desc=this.value;render()">
+      <input type="number" value="${l.qty}" min="0" oninput="lines[${i}].qty=+this.value;render()">
+      <input type="number" value="${l.price}" min="0" step="100" oninput="lines[${i}].price=+this.value;render()">
+      <button class="remove-line" onclick="removeLine(${i})" title="Supprimer">×</button>
+    `;
+    c.appendChild(row);
+  });
+}
+
+function addLine() {
+  lines.push({desc:'', qty:1, price:0});
+  renderLines();
+  render();
+}
+
+function removeLine(i) {
+  lines.splice(i, 1);
+  renderLines();
+  render();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  FORMAT HELPERS
+// ═══════════════════════════════════════════════════════════
+function fmtMAD(n) {
+  return n.toLocaleString('fr-MA', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' MAD';
+}
+
+function fmtDate(dateStr) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  return d.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', year:'numeric'});
+}
+
+function esc(s) {
+  return (s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+}
+
+function nl2br(s) {
+  return (s||'').replace(/\n/g,'<br>');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  LOGO SVG
+// ═══════════════════════════════════════════════════════════
+const logoSVG = `<svg viewBox="0 0 60 50" fill="none" width="48" height="48">
+  <path d="M30 4L4 28h10v16h32V28h10L30 4z" stroke="#D3A357" stroke-width="2.5" fill="none"/>
+  <path d="M22 44V32h16v12" stroke="#D3A357" stroke-width="2"/>
+  <line x1="30" y1="4" x2="30" y2="16" stroke="#D3A357" stroke-width="1.5"/>
+</svg>`;
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER DOCUMENT
+// ═══════════════════════════════════════════════════════════
+function render() {
+  const v = id => document.getElementById(id).value;
+  const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0);
+  const vat = subtotal * (+v('vatRate') / 100);
+  const total = subtotal + vat;
+
+  const clientNameVal = v('clientName') || 'Client';
+
+  let html = '';
+
+  // ── Header
+  html += `
+  <div class="doc-header">
+    <div class="doc-logo">
+      ${logoSVG}
+      <div class="doc-logo-text">
+        <h2>${esc(v('companyName'))}</h2>
+        <p>Elegance · Expertise · Excellence</p>
+      </div>
+    </div>
+    <div class="doc-type">
+      <h3>${currentTab === 'invoice' ? 'FACTURE' : 'DEVIS'}</h3>
+      <div class="doc-num">${esc(v('docNumber'))}</div>
+    </div>
+  </div>`;
+
+  // ── Meta
+  html += `
+  <div class="doc-meta">
+    <div class="meta-block">
+      <h4>${currentTab === 'invoice' ? 'Facturer à' : 'Client'}</h4>
+      <p>
+        <strong>${esc(clientNameVal)}</strong><br>
+        ${v('clientCompany') ? esc(v('clientCompany')) + '<br>' : ''}
+        ${v('clientAddress') ? esc(v('clientAddress')) + '<br>' : ''}
+        ${v('clientPhone') ? esc(v('clientPhone')) + '<br>' : ''}
+        ${v('clientEmail') ? esc(v('clientEmail')) : ''}
+      </p>
+    </div>
+    <div class="meta-block" style="text-align:right">
+      <h4>De</h4>
+      <p>
+        <strong>${esc(v('companyName'))}</strong><br>
+        ${esc(v('companyAddress'))}<br>
+        ${esc(v('companyPhone'))}<br>
+        ${esc(v('companyEmail'))}<br>
+        ${esc(v('companyWeb'))}
+      </p>
+      <p style="margin-top:8px;font-size:.8rem;color:#999">
+        ${currentTab === 'invoice' ? "Date d'émission" : 'Date du devis'}: <strong style="color:#333">${fmtDate(v('docDate'))}</strong>
+      </p>
+    </div>
+  </div>`;
+
+  // ── Quote intro & project summary
+  if (currentTab === 'quote') {
+    const firstName = clientNameVal.split(' ').pop();
+    html += `
+    <div class="doc-intro">
+      <p class="greeting">Cher(e) ${esc(clientNameVal)},</p>
+      <p>Nous avons le plaisir de vous soumettre notre devis pour le projet suivant. Ce devis détaille les travaux prévus, les matériaux et les coûts estimés pour votre projet de construction.</p>
+    </div>
+    <div class="project-summary">
+      <h4>Résumé du Projet</h4>
+      <p><strong>${esc(v('projectTitle'))}</strong></p>
+      <p style="margin-top:6px">${nl2br(esc(v('projectDesc')))}</p>
+    </div>`;
+  }
+
+  // ── Table
+  html += `
+  <table class="doc-table">
+    <thead>
+      <tr>
+        <th>Description</th>
+        <th>Qté</th>
+        <th>Prix Unitaire</th>
+        <th>Total</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  lines.forEach(l => {
+    const lineTotal = l.qty * l.price;
+    html += `
+      <tr>
+        <td>${esc(l.desc) || '—'}</td>
+        <td>${l.qty}</td>
+        <td>${fmtMAD(l.price)}</td>
+        <td>${fmtMAD(lineTotal)}</td>
+      </tr>`;
+  });
+
+  html += `
+    </tbody>
+  </table>`;
+
+  // ── Totals
+  if (currentTab === 'invoice') {
+    html += `
+    <div class="doc-totals">
+      <div class="totals-box">
+        <div class="totals-row"><span>Sous-total</span><span>${fmtMAD(subtotal)}</span></div>
+        <div class="totals-row"><span>TVA (${v('vatRate')}%)</span><span>${fmtMAD(vat)}</span></div>
+        <div class="totals-row grand"><span>Total Général</span><span>${fmtMAD(total)}</span></div>
+      </div>
+    </div>`;
+  } else {
+    html += `
+    <div class="doc-totals">
+      <div class="totals-box">
+        <div class="totals-row"><span>Sous-total HT</span><span>${fmtMAD(subtotal)}</span></div>
+        <div class="totals-row grand"><span>Total Général</span><span>${fmtMAD(subtotal)}</span></div>
+      </div>
+    </div>`;
+  }
+
+  // ── Payment Terms
+  if (currentTab === 'invoice') {
+    html += `
+    <div class="doc-payment">
+      <h4>Conditions de Paiement</h4>
+      <p>Le paiement est dû dans un délai de <strong>${v('dueDays')} jours</strong> à compter de la date de facturation.</p>
+      <p>Mode de paiement : <strong>Virement bancaire</strong></p>
+      ${v('bankName') ? `
+      <div class="bank-details">
+        <p><strong>Banque :</strong> ${esc(v('bankName'))}</p>
+        ${v('bankAccount') ? `<p><strong>N° Compte :</strong> ${esc(v('bankAccount'))}</p>` : ''}
+        ${v('bankSwift') ? `<p><strong>SWIFT/BIC :</strong> ${esc(v('bankSwift'))}</p>` : ''}
+      </div>` : ''}
+      ${v('notes') ? `<p style="margin-top:10px;font-style:italic">${nl2br(esc(v('notes')))}</p>` : ''}
+    </div>`;
+  } else {
+    const t1 = +v('payTerm1'), t2 = +v('payTerm2'), t3 = +v('payTerm3');
+    html += `
+    <div class="doc-payment">
+      <h4>Conditions de Paiement</h4>
+      <ul class="payment-list">
+        <li><strong>${t1}%</strong> à la signature du devis — <strong>${fmtMAD(subtotal * t1/100)}</strong></li>
+        <li><strong>${t2}%</strong> à l'achèvement du gros œuvre — <strong>${fmtMAD(subtotal * t2/100)}</strong></li>
+        <li><strong>${t3}%</strong> à la réception définitive — <strong>${fmtMAD(subtotal * t3/100)}</strong></li>
+      </ul>
+      ${v('notes') ? `<p style="margin-top:10px;font-style:italic">${nl2br(esc(v('notes')))}</p>` : ''}
+    </div>`;
+    html += `<div class="doc-thanks">Merci pour votre confiance. Nous restons à votre disposition pour toute question.</div>`;
+  }
+
+  // ── Footer
+  html += `
+  <div class="doc-footer">
+    <p>${esc(v('companyName'))} · ${esc(v('companyAddress'))}</p>
+    <div class="gold-line"></div>
+    <p>${esc(v('companyPhone'))} · ${esc(v('companyEmail'))}</p>
+  </div>`;
+
+  document.getElementById('document').innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ZOOM
+// ═══════════════════════════════════════════════════════════
+function setZoom(z) {
+  document.getElementById('document').style.transform = `scale(${z})`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  PRINT
+// ═══════════════════════════════════════════════════════════
+function printDoc() {
+  window.print();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SAVE / LOAD
+// ═══════════════════════════════════════════════════════════
+function getFormData() {
+  const fields = [
+    'companyName','companyPhone','companyEmail','companyAddress','companyWeb','companyICE','companyIF',
+    'docNumber','docDate','projectTitle','projectDesc',
+    'clientName','clientCompany','clientAddress','clientPhone','clientEmail',
+    'vatRate','dueDays','bankName','bankAccount','bankSwift',
+    'payTerm1','payTerm2','payTerm3','notes'
+  ];
+  const data = {};
+  fields.forEach(f => data[f] = document.getElementById(f).value);
+  data.lines = JSON.parse(JSON.stringify(lines));
+  data.currentTab = currentTab;
+  return data;
+}
+
+function setFormData(data) {
+  Object.keys(data).forEach(k => {
+    if (k === 'lines') { lines = data.lines; renderLines(); return; }
+    if (k === 'currentTab') return;
+    const el = document.getElementById(k);
+    if (el) el.value = data[k];
+  });
+  if (data.currentTab) switchTab(data.currentTab);
+  render();
+}
+
+function saveTemplate() {
+  const name = prompt('Nom du modèle :', `${currentTab === 'invoice' ? 'Facture' : 'Devis'} - ${document.getElementById('docNumber').value}`);
+  if (!name) return;
+  const saved = JSON.parse(localStorage.getItem('zafbat_templates') || '{}');
+  saved[name] = getFormData();
+  localStorage.setItem('zafbat_templates', JSON.stringify(saved));
+  showToast(`Modèle "${name}" sauvegardé !`);
+}
+
+function loadTemplate() {
+  const saved = JSON.parse(localStorage.getItem('zafbat_templates') || '{}');
+  const keys = Object.keys(saved);
+  if (keys.length === 0) { showToast('Aucun modèle sauvegardé.'); return; }
+  const name = prompt('Modèles disponibles :\n\n' + keys.map((k,i)=>`${i+1}. ${k}`).join('\n') + '\n\nEntrez le nom ou numéro :');
+  if (!name) return;
+  const key = keys[+name - 1] || name;
+  if (saved[key]) { setFormData(saved[key]); showToast(`Modèle "${key}" chargé !`); }
+  else showToast('Modèle non trouvé.');
+}
+
+function resetForm() {
+  if (!confirm('Réinitialiser le formulaire ?')) return;
+  lines = [{desc:'', qty:1, price:0}];
+  renderLines();
+  document.getElementById('clientName').value = '';
+  document.getElementById('clientCompany').value = '';
+  document.getElementById('clientAddress').value = '';
+  document.getElementById('clientPhone').value = '';
+  document.getElementById('clientEmail').value = '';
+  document.getElementById('docDate').valueAsDate = new Date();
+  document.getElementById('notes').value = '';
+  render();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  AUTO-NUMBER INCREMENT
+// ═══════════════════════════════════════════════════════════
+function nextDocNumber() {
+  const el = document.getElementById('docNumber');
+  const val = el.value;
+  const match = val.match(/^([A-Za-z]+)(\d+)$/);
+  if (match) {
+    el.value = match[1] + String(+match[2] + 1).padStart(match[2].length, '0');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════
+renderLines();
+render();
+
+// Live update on any input change
+document.getElementById('formPanel').addEventListener('input', () => render());
+</script>
+</body>
+</html>
